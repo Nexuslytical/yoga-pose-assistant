@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Yoga helper</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yoga Pose Assistant & AI Guide</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f7f4;
+            color: #333;
+        }
+        header {
+            background-color: #2e7d32;
+            color: white;
+            padding: 2em 0;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        /* --- AI SECTION --- */
+        .ai-section {
+            text-align: center;
+            padding: 40px;
+            border: 3px dashed #a5d6a7;
+            background-color: #f9fff9;
+            margin-bottom: 40px;
+            border-radius: 15px;
+        }
+        #webcam-container {
+            margin: 20px auto;
+            border: 8px solid #2e7d32;
+            border-radius: 12px;
+            width: 400px;
+            height: 400px;
+            background-color: #000;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #label-container {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #1b5e20;
+            margin: 15px 0;
+            min-height: 1.6em;
+        }
+        .start-btn {
+            background-color: #2e7d32;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.3s;
+            font-weight: bold;
+        }
+        .start-btn:hover { background-color: #1b5e20; transform: scale(1.05); }
+
+        /* --- POSE CARDS --- */
+        .pose-gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+        }
+        .pose-card {
+            border: 1px solid #eee;
+            padding: 20px;
+            border-radius: 12px;
+            background: #fff;
+            text-align: center;
+        }
+        .pose-card img {
+            width: 100%;
+            height: 250px;
+            object-fit: contain;
+            border-radius: 8px;
+            background: #fdfdfd;
+        }
+        .alignment-list {
+            text-align: left;
+            font-size: 0.9rem;
+            line-height: 1.4;
+            padding-left: 20px;
+        }
+        h2 { color: #2e7d32; border-bottom: 2px solid #a5d6a7; padding-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>The Yoga Posture Assistant</h1>
+        <p>AI-Powered Real-time Stance Correction</p>
+    </header>
+
+    <div class="container">
+        
+        <section class="ai-section">
+            <h2>Live Pose Feedback</h2>
+            <p>Stand back so your full body is visible in the frame.</p>
+            
+            <button class="start-btn" type="button" onclick="init()">START SESSION</button>
+            
+            <div id="webcam-container">
+                </div>
+            <div id="label-container">Waiting for camera...</div>
+            <div id="correction-tip" style="color: #666; font-style: italic;"></div>
+        </section>
+
+        <section id="poses">
+            <h2>Alignment Reference</h2>
+            <div class="pose-gallery">
+                <div class="pose-card">
+                    <h3>Tree Pose</h3>
+                    <img src="https://www.yogajournal.com/wp-content/uploads/2021/10/Tree-Pose_Andrew-Clark_2400x1350.jpg" alt="Tree Pose">
+                    <ul class="alignment-list">
+                        <li><strong>Avoid the Knee:</strong> Place foot on inner thigh or calf.</li>
+                        <li><strong>Find Focus:</strong> Keep eyes on a steady point.</li>
+                        <li><strong>Core:</strong> Keep hips square to the front.</li>
+                    </ul>
+                </div>
+                <div class="pose-card">
+                    <h3>Downward Dog</h3>
+                    <img src="https://www.yogajournal.com/wp-content/uploads/2021/11/Downward-Facing-Dog_Andrew-Clark_2400x1350.jpg" alt="Downward Dog">
+                    <ul class="alignment-list">
+                        <li><strong>Hands:</strong> Shoulder-width apart, fingers spread.</li>
+                        <li><strong>Back:</strong> Push hips back to keep the spine long.</li>
+                        <li><strong>Heels:</strong> Reach toward the floor to stretch hamstrings.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+    
+    <script type="text/javascript">
+        // Your specific model link
+        const URL = "https://teachablemachine.withgoogle.com/models/jM7a0xHec/";
+        let model, webcam, ctx, labelContainer, maxPredictions;
+
+        async function init() {
+            const modelURL = URL + "model.json";
+            const metadataURL = URL + "metadata.json";
+
+            document.getElementById("label-container").innerHTML = "Loading AI Model...";
+            
+            model = await tmPose.load(modelURL, metadataURL);
+            maxPredictions = model.getTotalClasses();
+
+            const size = 400;
+            const flip = true; 
+            webcam = new tmPose.Webcam(size, size, flip); 
+            await webcam.setup(); 
+            await webcam.play();
+            window.requestAnimationFrame(loop);
+
+            const canvas = document.createElement("canvas");
+            canvas.width = size; canvas.height = size;
+            ctx = canvas.getContext("2d");
+            document.getElementById("webcam-container").innerHTML = ""; // Clear placeholder
+            document.getElementById("webcam-container").appendChild(canvas);
+            labelContainer = document.getElementById("label-container");
+        }
+
+        async function loop(timestamp) {
+            webcam.update();
+            await predict();
+            window.requestAnimationFrame(loop);
+        }
+
+        async function predict() {
+            const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+            const prediction = await model.predict(posenetOutput);
+
+            // Find the prediction with the highest probability
+            let highestProb = 0;
+            let bestClassName = "";
+
+            for (let i = 0; i < maxPredictions; i++) {
+                if (prediction[i].probability > highestProb) {
+                    highestProb = prediction[i].probability;
+                    bestClassName = prediction[i].className;
+                }
+            }
+
+            // Update UI with the detected pose
+            labelContainer.innerHTML = bestClassName + " (" + (highestProb * 100).toFixed(0) + "%)";
+            
+            // Provide dynamic tips based on detection
+            const tipBox = document.getElementById("correction-tip");
+            if (bestClassName.toLowerCase().includes("wrong")) {
+                tipBox.innerHTML = "⚠️ Try to adjust your alignment based on the guide below.";
+                tipBox.style.color = "red";
+            } else {
+                tipBox.innerHTML = "✅ Great form! Hold the pose and breathe.";
+                tipBox.style.color = "green";
+            }
+
+            drawPose(pose);
+        }
+
+        function drawPose(pose) {
+            if (webcam.canvas) {
+                ctx.drawImage(webcam.canvas, 0, 0);
+                if (pose) {
+                    const minPartConfidence = 0.5;
+                    tmPose.drawKeypoints(pose.keypoints, minPartConfidence, ctx);
+                    tmPose.drawSkeleton(pose.keypoints, minPartConfidence, ctx);
+                }
+            }
+        }
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
